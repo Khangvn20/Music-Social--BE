@@ -1,0 +1,492 @@
+```mermaid
+erDiagram
+    %% MongoDB Collections Overview
+    %% Note: In MongoDB, relationships are represented through embedded documents or references (ObjectId)
+    
+    %% Core User & Authentication
+    User ||--o{ Post : creates
+    User ||--o{ Playlist : creates
+    User ||--o{ Comment : writes
+    User ||--o{ PlayHistory : has
+    User ||--o{ Like : gives
+    User ||--o{ Share : makes
+    User ||--|| UserMoodProfile : has_embedded
+    User ||--o{ Message : sends
+    User ||--o{ Message : receives
+    User ||--o{ MusicStory : creates
+    User ||--o{ ListeningRoom : hosts
+    User ||--o{ Event : organizes
+    
+    %% User Relationships (can be embedded arrays or separate collections)
+    User ||--o{ Follow : follows
+    User ||--o{ Follow : followed_by
+    User ||--o{ Friendship : has_friendship
+    User ||--o{ GroupMember : joins
+    User ||--o{ ArtistFollower : follows_artists
+    User ||--o{ PlaylistFollower : follows_playlists
+    User ||--o{ EventAttendee : attends
+    User ||--o{ RoomParticipant : participates
+    User ||--o{ UserGenrePreference : prefers_embedded
+    User ||--o{ Recommendation : receives
+    
+    %% Song & Music Core (embedded artists and genres)
+    Song ||--o{ SongArtist : has_artists_embedded
+    Song ||--o{ SongGenre : has_genres_embedded
+    Song }o--|| Album : references_album
+    Song ||--o{ PlaylistSong : included_in
+    Song ||--o{ PlayHistory : played_in
+    Song ||--o{ Comment : commented_on
+    Song ||--o{ Like : liked
+    Song ||--|| SongAnalysis : has_analysis_embedded
+    Song ||--o{ Recommendation : recommended
+    Song ||--o{ Post : shared_in
+    
+    %% Artist Relationships
+    Artist ||--o{ SongArtist : performed_in
+    Artist ||--o{ AlbumArtist : released
+    Artist ||--o{ ArtistFollower : followed_by
+    Artist ||--o{ Group : has_fan_group
+    Artist ||--o{ Event : performs_at
+    Artist }o--|| User : linked_to
+    
+    %% Album Relationships (can embed track list)
+    Album ||--o{ Song : contains_references
+    Album ||--o{ AlbumArtist : created_by_embedded
+    
+    %% Playlist Relationships (embed songs as references)
+    Playlist }o--|| User : owned_by
+    Playlist ||--o{ PlaylistSong : contains_songs_embedded
+    Playlist ||--o{ PlaylistFollower : followed_by
+    Playlist ||--o{ Post : shared_in
+    Playlist ||--o{ Comment : commented_on
+    
+    %% Genre Relationships
+    Genre ||--o{ SongGenre : categorizes
+    Genre ||--o{ Group : focused_on
+    Genre ||--o{ UserGenrePreference : preferred_by
+    Genre }o--|| Genre : subcategory_of
+    
+    %% Post & Social Interactions
+    Post }o--|| User : created_by
+    Post ||--o{ Comment : has
+    Post ||--o{ Like : receives
+    Post ||--o{ Share : shared
+    Post }o--o| Song : references
+    Post }o--o| Playlist : references
+    
+    %% Comment Relationships
+    Comment }o--|| User : written_by
+    Comment }o--o| Post : on_post
+    Comment }o--o| Song : on_song
+    Comment }o--o| Playlist : on_playlist
+    Comment }o--o| Comment : replies_to
+    Comment ||--o{ Like : receives
+    
+    %% Group Relationships
+    Group }o--|| User : created_by
+    Group ||--o{ GroupMember : has_members
+    Group }o--o| Genre : focused_on
+    Group }o--o| Artist : dedicated_to
+    
+    %% Listening Room
+    ListeningRoom }o--|| User : hosted_by
+    ListeningRoom ||--o{ RoomParticipant : has_participants
+    ListeningRoom }o--o| Song : currently_playing
+    
+    %% Event Relationships
+    Event }o--|| User : organized_by
+    Event }o--o| Artist : features
+    Event ||--o{ EventAttendee : has_attendees
+    
+    %% MongoDB Collection Definitions
+    %% _id is MongoDB's default ObjectId, but we use string representation for UUID
+    
+    User {
+        ObjectId _id PK
+        string username UK
+        string email UK
+        string password_hash
+        string display_name
+        string bio
+        string avatar_url
+        string cover_image_url
+        date date_of_birth
+        string country
+        boolean is_verified
+        boolean is_premium
+        string account_type
+        object privacy_settings
+        array followers_ids
+        array following_ids
+        object stats
+        date created_at
+        date updated_at
+    }
+    
+    Song {
+        ObjectId _id PK
+        string title
+        int duration
+        date release_date
+        string audio_url
+        string cover_image_url
+        string lyrics
+        string language
+        int play_count
+        boolean is_explicit
+        string isrc_code UK
+        ObjectId album_id
+        ObjectId uploaded_by
+        array artists
+        array genres
+        object analysis
+        date created_at
+        date updated_at
+    }
+    
+    Artist {
+        ObjectId _id PK
+        string name
+        string bio
+        string profile_image_url
+        string cover_image_url
+        string country
+        date formed_date
+        boolean is_verified
+        ObjectId user_id
+        int follower_count
+        array genre_ids
+        date created_at
+        date updated_at
+    }
+    
+    Album {
+        ObjectId _id PK
+        string title
+        string description
+        date release_date
+        string cover_image_url
+        string album_type
+        int total_tracks
+        array artist_ids
+        array track_ids
+        date created_at
+        date updated_at
+    }
+    
+    Playlist {
+        ObjectId _id PK
+        string name
+    Post {
+        ObjectId _id PK
+        ObjectId user_id
+        string content
+        string post_type
+        ObjectId song_id
+        ObjectId playlist_id
+        string mood
+        array media_urls
+        int like_count
+        int comment_count
+        int share_count
+        string visibility
+        object user_info
+        object song_info
+        date created_at
+        date updated_at
+    }
+    
+    Comment {
+        ObjectId _id PK
+        ObjectId user_id
+        ObjectId post_id
+        ObjectId song_id
+        ObjectId playlist_id
+        ObjectId parent_comment_id
+        string content
+        int like_count
+        object user_info
+        array replies
+        date created_at
+        date updated_at
+    }
+    
+    Genre {
+        ObjectId _id PK
+        string name UK
+        string description
+        string icon_url
+        ObjectId parent_genre_id
+        array subcategories
+        date created_at
+    }
+    
+    Follow {
+        ObjectId _id PK
+        ObjectId follower_id
+        ObjectId following_id
+        date created_at
+    }
+    
+    Friendship {
+        ObjectId _id PK
+        ObjectId user1_id
+        ObjectId user2_id
+        string status
+        ObjectId initiated_by
+        date created_at
+        date updated_at
+    }
+    
+    Group {
+        ObjectId _id PK
+        string name
+        string description
+        string cover_image_url
+        string group_type
+        ObjectId genre_id
+        ObjectId artist_id
+        ObjectId created_by
+        int member_count
+        boolean is_public
+        array member_ids
+        array admin_ids
+        date created_at
+        date updated_at
+    }
+    
+    GroupMember {
+        ObjectId _id PK
+        ObjectId group_id
+        ObjectId user_id
+        string role
+        date joined_at
+    }
+    
+    Like {
+        ObjectId _id PK
+        ObjectId user_id
+        string likeable_type
+        ObjectId likeable_id
+        date created_at
+    }
+    
+    PlayHistory {
+        ObjectId _id PK
+        ObjectId user_id
+        ObjectId song_id
+        date played_at
+        int play_duration
+        string source
+        ObjectId source_id
+        boolean completed
+        object song_info
+        object context
+    }
+    
+    Share {
+        ObjectId _id PK
+        ObjectId user_id
+        string shareable_type
+        ObjectId shareable_id
+        string share_type
+        string message
+        date created_at
+    }
+    
+    ListeningRoom {
+        ObjectId _id PK
+        string name
+        string description
+        ObjectId host_id
+        ObjectId current_song_id
+        int current_position
+        boolean is_active
+        boolean is_public
+        int max_participants
+        array participant_ids
+        object queue
+        date created_at
+        date updated_at
+    }
+    
+    RoomParticipant {
+        ObjectId _id PK
+        ObjectId room_id
+        ObjectId user_id
+        string role
+        date joined_at
+        date left_at
+        boolean is_active
+    }
+    
+    MusicStory {
+        ObjectId _id PK
+        ObjectId user_id
+        ObjectId song_id
+        string content
+        string media_url
+        string media_type
+        int view_count
+        array viewer_ids
+        date expires_at
+        date created_at
+    }
+    
+    Event {
+        ObjectId _id PK
+        string title
+        string description
+        string event_type
+        string cover_image_url
+        string venue_name
+        string venue_address
+        string city
+        string country
+        double latitude
+        double longitude
+        date start_datetime
+        date end_datetime
+        string ticket_url
+        boolean is_online
+        ObjectId organizer_id
+        ObjectId artist_id
+        int attendee_count
+        array attendee_ids
+        date created_at
+        date updated_at
+    }
+    
+    Message {
+        ObjectId _id PK
+        ObjectId sender_id
+        ObjectId receiver_id
+        string content
+        string message_type
+        ObjectId song_id
+        ObjectId playlist_id
+        string audio_url
+        boolean is_read
+        object sender_info
+        object receiver_info
+        date created_at
+    }
+    
+    UserMoodProfile {
+        ObjectId _id PK
+        ObjectId user_id
+        string current_mood
+        array mood_history
+        object preferred_genres_by_mood
+        date last_updated
+        date created_at
+    }
+    
+    SongAnalysis {
+        ObjectId _id PK
+        ObjectId song_id UK
+        int tempo
+        string key
+        double energy_level
+        double danceability
+        double valence
+        double acousticness
+        double instrumentalness
+        double liveness
+        double speechiness
+        double loudness
+        array emotion_tags
+        array lyric_themes
+        date analyzed_at
+    }
+    
+    Recommendation {
+        ObjectId _id PK
+        ObjectId user_id
+        ObjectId song_id
+        string recommendation_type
+        double score
+        string reason
+        ObjectId source_user_id
+        boolean is_clicked
+        object song_info
+        date created_at
+    }
+    
+    SongArtist {
+        ObjectId _id PK
+        ObjectId song_id
+        ObjectId artist_id
+        string role
+        date created_at
+    }
+    
+    AlbumArtist {
+        ObjectId _id PK
+        ObjectId album_id
+        ObjectId artist_id
+        string role
+        date created_at
+    }
+    
+    SongGenre {
+        ObjectId _id PK
+        ObjectId song_id
+        ObjectId genre_id
+        boolean is_primary
+        date created_at
+    }
+    
+    PlaylistSong {
+        ObjectId _id PK
+        ObjectId playlist_id
+        ObjectId song_id
+        int position
+        ObjectId added_by
+        object song_info
+        date added_at
+    }
+    
+    PlaylistFollower {
+        ObjectId _id PK
+        ObjectId playlist_id
+        ObjectId user_id
+        date followed_at
+    }
+    
+    ArtistFollower {
+        ObjectId _id PK
+        ObjectId artist_id
+        ObjectId user_id
+        date followed_at
+    }
+    
+    EventAttendee {
+        ObjectId _id PK
+        ObjectId event_id
+        ObjectId user_id
+        string status
+        date registered_at
+    }
+    
+    UserGenrePreference {
+        ObjectId _id PK
+        ObjectId user_id
+        ObjectId genre_id
+        double preference_score
+        date updated_at
+    }   uuid id PK
+        uuid event_id FK
+        uuid user_id FK
+        enum status
+        timestamp registered_at
+    }
+    
+    UserGenrePreference {
+        uuid id PK
+        uuid user_id FK
+        uuid genre_id FK
+        decimal preference_score
+        timestamp updated_at
+    }
+```

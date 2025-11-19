@@ -1,0 +1,836 @@
+// Music Social App - Database Schema (MongoDB)
+// Use with dbdiagram.io for visualization
+// Note: MongoDB uses ObjectId for _id fields and flexible schemas
+
+// ============================================
+// CORE COLLECTIONS
+// ============================================
+
+Table users {
+  _id ObjectId [pk, note: 'MongoDB ObjectId']
+  username string [unique, not null]
+  email string [unique, not null]
+  password_hash string [not null]
+  display_name string [not null]
+  bio string
+  avatar_url string
+  cover_image_url string
+  date_of_birth date
+  country string
+  is_verified boolean [default: false]
+  is_premium boolean [default: false]
+  is_banned boolean [default: false]
+  banned_until timestamp
+  account_type string [note: 'regular, artist, label']
+  role string [note: 'user, moderator, admin, super_admin', default: 'user']
+  permissions array [note: 'Array of permission strings']
+  privacy_settings object [note: 'JSON object']
+  followers_ids array [note: 'Array of ObjectIds']
+  following_ids array [note: 'Array of ObjectIds']
+  stats object [note: 'Denormalized stats']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  last_login timestamp
+  
+  indexes {
+    username
+    email
+    (account_type, is_premium)
+    role
+    is_banned
+  }
+}
+
+Table songs {
+  _id ObjectId [pk]
+  title string [not null]
+  duration int [note: 'Duration in seconds']
+  release_date date
+  audio_url string [not null]
+  cover_image_url string
+  lyrics string
+  language string
+  play_count int [default: 0]
+  is_explicit boolean [default: false]
+  isrc_code string [unique]
+  album_id ObjectId [ref: > albums._id]
+  uploaded_by ObjectId [ref: > users._id]
+  artists array [note: 'Embedded artist references']
+  genres array [note: 'Embedded genre references']
+  analysis object [note: 'Embedded SongAnalysis']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    title
+    album_id
+    (play_count, created_at)
+    isrc_code
+  }
+}
+
+Table artists {
+  _id ObjectId [pk]
+  name string [not null]
+  bio string
+  profile_image_url string
+  cover_image_url string
+  country string
+  formed_date date
+  is_verified boolean [default: false]
+  user_id ObjectId [ref: > users._id]
+  follower_count int [default: 0]
+  genre_ids array [note: 'Array of genre ObjectIds']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    name
+    user_id
+    is_verified
+  }
+}
+
+Table albums {
+  _id ObjectId [pk]
+  title string [not null]
+  description string
+  release_date date
+  cover_image_url string
+  album_type string [note: 'single, ep, album, compilation']
+  total_tracks int [default: 0]
+  artist_ids array [note: 'Embedded artist references']
+  track_ids array [note: 'Array of song ObjectIds']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    title
+    release_date
+  }
+}
+
+Table playlists {
+  _id ObjectId [pk]
+  name string [not null]
+  description string
+  cover_image_url string
+  is_public boolean [default: true]
+  is_collaborative boolean [default: false]
+  user_id ObjectId [ref: > users._id, not null]
+  follower_count int [default: 0]
+  total_duration int [default: 0]
+  songs array [note: 'Embedded song references with position']
+  collaborator_ids array [note: 'Array of user ObjectIds']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    user_id
+    name
+    is_public
+  }
+}
+
+Table genres {
+  _id ObjectId [pk]
+  name string [unique, not null]
+  description string
+  icon_url string
+  parent_genre_id ObjectId [ref: > genres._id]
+  subcategories array [note: 'Array of genre ObjectIds']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    name
+    parent_genre_id
+  }
+}
+
+// ============================================
+// SOCIAL COLLECTIONS
+// ============================================
+
+Table posts {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  content string
+  post_type string [note: 'song_share, playlist_share, status, story']
+  song_id ObjectId [ref: > songs._id]
+  playlist_id ObjectId [ref: > playlists._id]
+  mood string [note: 'happy, sad, energetic, calm, angry, relaxed']
+  media_urls array [note: 'Array of media URLs']
+  like_count int [default: 0]
+  comment_count int [default: 0]
+  share_count int [default: 0]
+  visibility string [note: 'public, friends, private']
+  user_info object [note: 'Denormalized user info']
+  song_info object [note: 'Denormalized song info']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    user_id
+    (visibility, created_at)
+    post_type
+    (user_id, created_at)
+  }
+}
+
+Table comments {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  post_id ObjectId [ref: > posts._id]
+  song_id ObjectId [ref: > songs._id]
+  playlist_id ObjectId [ref: > playlists._id]
+  parent_comment_id ObjectId [ref: > comments._id]
+  content string [not null]
+  like_count int [default: 0]
+  user_info object [note: 'Denormalized user info']
+  replies array [note: 'Embedded reply references']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    post_id
+    song_id
+    playlist_id
+    parent_comment_id
+    user_id
+  }
+}
+
+Table follows {
+  _id ObjectId [pk]
+  follower_id ObjectId [ref: > users._id, not null]
+  following_id ObjectId [ref: > users._id, not null]
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (follower_id, created_at)
+    (following_id, created_at)
+    (follower_id, following_id) [unique]
+  }
+}
+
+Table friendships {
+  _id ObjectId [pk]
+  user1_id ObjectId [ref: > users._id, not null]
+  user2_id ObjectId [ref: > users._id, not null]
+  status string [note: 'pending, accepted, blocked']
+  initiated_by ObjectId [ref: > users._id]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    (user1_id, user2_id) [unique]
+    status
+  }
+}
+
+Table groups {
+  _id ObjectId [pk]
+  name string [not null]
+  description string
+  cover_image_url string
+  group_type string [note: 'genre, artist_fan, general']
+  genre_id ObjectId [ref: > genres._id]
+  artist_id ObjectId [ref: > artists._id]
+  created_by ObjectId [ref: > users._id, not null]
+  member_count int [default: 0]
+  is_public boolean [default: true]
+  member_ids array [note: 'Array of user ObjectIds']
+  admin_ids array [note: 'Array of admin user ObjectIds']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    name
+    group_type
+    genre_id
+    artist_id
+    created_by
+  }
+}
+
+Table group_members {
+  _id ObjectId [pk]
+  group_id ObjectId [ref: > groups._id, not null]
+  user_id ObjectId [ref: > users._id, not null]
+  role string [note: 'admin, moderator, member']
+  joined_at timestamp [default: `now()`]
+  
+  indexes {
+    (group_id, user_id) [unique]
+    group_id
+    user_id
+  }
+}
+
+Table likes {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  likeable_type string [note: 'post, comment, song, playlist']
+  likeable_id ObjectId [not null]
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (user_id, likeable_type, likeable_id) [unique]
+    (likeable_type, likeable_id)
+  }
+}
+
+Table shares {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  shareable_type string [note: 'song, playlist, album, post']
+  shareable_id ObjectId [not null]
+  share_type string [note: 'repost, send_message, external']
+  message string
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    user_id
+    (shareable_type, shareable_id)
+    created_at
+  }
+}
+
+// ============================================
+// ACTIVITY & ANALYTICS COLLECTIONS
+// ============================================
+
+Table play_history {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  song_id ObjectId [ref: > songs._id, not null]
+  played_at timestamp [default: `now()`]
+  play_duration int [note: 'Duration in seconds']
+  source string [note: 'playlist, album, recommendation, search, friend_activity']
+  source_id ObjectId
+  completed boolean [default: false]
+  song_info object [note: 'Denormalized song info']
+  context object [note: 'Additional context']
+  
+  indexes {
+    (user_id, played_at)
+    song_id
+    (user_id, song_id)
+    played_at [note: 'For partitioning by date']
+  }
+}
+
+Table recommendations {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  song_id ObjectId [ref: > songs._id, not null]
+  recommendation_type string [note: 'mood_based, friend_activity, similar_taste, trending']
+  score double
+  reason string
+  source_user_id ObjectId [ref: > users._id]
+  is_clicked boolean [default: false]
+  song_info object [note: 'Denormalized song info']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (user_id, created_at)
+    recommendation_type
+    (user_id, is_clicked)
+  }
+}
+
+Table user_mood_profiles {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, unique, not null]
+  current_mood string [note: 'happy, sad, energetic, calm, angry, relaxed']
+  mood_history array [note: 'Array of mood entries with timestamps']
+  preferred_genres_by_mood object [note: 'Mood to genres mapping']
+  last_updated timestamp [default: `now()`]
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    user_id [unique]
+    current_mood
+  }
+}
+
+Table song_analysis {
+  _id ObjectId [pk]
+  song_id ObjectId [ref: > songs._id, unique, not null]
+  tempo int [note: 'BPM']
+  key string
+  energy_level double [note: '0-1 scale']
+  danceability double [note: '0-1 scale']
+  valence double [note: '0-1 scale, musical positiveness']
+  acousticness double [note: '0-1 scale']
+  instrumentalness double [note: '0-1 scale']
+  liveness double [note: '0-1 scale']
+  speechiness double [note: '0-1 scale']
+  loudness double [note: 'dB']
+  emotion_tags array [note: 'Array of emotion strings']
+  lyric_themes array [note: 'Array of theme strings']
+  analyzed_at timestamp [default: `now()`]
+  
+  indexes {
+    song_id [unique]
+    (energy_level, danceability)
+    valence
+  }
+}
+
+Table user_genre_preferences {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  genre_id ObjectId [ref: > genres._id, not null]
+  preference_score double [note: '0-1 scale']
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    (user_id, genre_id) [unique]
+    user_id
+  }
+}
+
+// ============================================
+// ADVANCED FEATURES COLLECTIONS
+// ============================================
+
+Table listening_rooms {
+  _id ObjectId [pk]
+  name string [not null]
+  description string
+  host_id ObjectId [ref: > users._id, not null]
+  current_song_id ObjectId [ref: > songs._id]
+  current_position int [note: 'Current playback position in seconds']
+  is_active boolean [default: true]
+  is_public boolean [default: true]
+  max_participants int [default: 50]
+  participant_ids array [note: 'Array of user ObjectIds']
+  queue object [note: 'Song queue with metadata']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    host_id
+    is_active
+    (is_public, is_active)
+  }
+}
+
+Table room_participants {
+  _id ObjectId [pk]
+  room_id ObjectId [ref: > listening_rooms._id, not null]
+  user_id ObjectId [ref: > users._id, not null]
+  role string [note: 'host, co_host, participant']
+  joined_at timestamp [default: `now()`]
+  left_at timestamp
+  is_active boolean [default: true]
+  
+  indexes {
+    (room_id, user_id) [unique]
+    room_id
+    user_id
+    (room_id, is_active)
+  }
+}
+
+Table music_stories {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, not null]
+  song_id ObjectId [ref: > songs._id]
+  content string
+  media_url string [not null]
+  media_type string [note: 'audio, video, image']
+  view_count int [default: 0]
+  viewer_ids array [note: 'Array of user ObjectIds who viewed']
+  expires_at timestamp [note: '24 hours from created_at']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    user_id
+    (user_id, expires_at)
+    (expires_at) [note: 'For auto-deletion']
+  }
+}
+
+Table events {
+  _id ObjectId [pk]
+  title string [not null]
+  description string
+  event_type string [note: 'concert, festival, release_party, listening_party']
+  cover_image_url string
+  venue_name string
+  venue_address string
+  city string
+  country string
+  latitude double
+  longitude double
+  start_datetime timestamp [not null]
+  end_datetime timestamp [not null]
+  ticket_url string
+  is_online boolean [default: false]
+  organizer_id ObjectId [ref: > users._id, not null]
+  artist_id ObjectId [ref: > artists._id]
+  attendee_count int [default: 0]
+  attendee_ids array [note: 'Array of user ObjectIds']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    organizer_id
+    artist_id
+    (city, country)
+    start_datetime
+    event_type
+    (latitude, longitude) [note: 'Geospatial index']
+  }
+}
+
+Table event_attendees {
+  _id ObjectId [pk]
+  event_id ObjectId [ref: > events._id, not null]
+  user_id ObjectId [ref: > users._id, not null]
+  status string [note: 'interested, going, attended']
+  registered_at timestamp [default: `now()`]
+  
+  indexes {
+    (event_id, user_id) [unique]
+    event_id
+    user_id
+    status
+  }
+}
+
+Table messages {
+  _id ObjectId [pk]
+  sender_id ObjectId [ref: > users._id, not null]
+  receiver_id ObjectId [ref: > users._id, not null]
+  content string [not null]
+  message_type string [note: 'text, song, playlist, audio']
+  song_id ObjectId [ref: > songs._id]
+  playlist_id ObjectId [ref: > playlists._id]
+  audio_url string
+  is_read boolean [default: false]
+  sender_info object [note: 'Denormalized sender info']
+  receiver_info object [note: 'Denormalized receiver info']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (sender_id, receiver_id, created_at)
+    (receiver_id, is_read)
+    created_at [note: 'For partitioning by date']
+  }
+}
+
+// ============================================
+// ADMIN & MODERATION COLLECTIONS
+// ============================================
+
+Table admin_logs {
+  _id ObjectId [pk]
+  admin_id ObjectId [ref: > users._id, not null]
+  action_type string [note: 'ban_user, delete_post, verify_artist, approve_content, etc.']
+  target_type string [note: 'user, post, song, comment, etc.']
+  target_id ObjectId [not null]
+  reason string
+  details object [note: 'Additional action details']
+  ip_address string
+  user_agent string
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    admin_id
+    (target_type, target_id)
+    action_type
+    created_at
+  }
+}
+
+Table reports {
+  _id ObjectId [pk]
+  reporter_id ObjectId [ref: > users._id, not null]
+  reported_type string [note: 'user, post, comment, song, playlist, etc.']
+  reported_id ObjectId [not null]
+  report_type string [note: 'spam, harassment, copyright, explicit_content, hate_speech, etc.']
+  description string [not null]
+  status string [note: 'pending, reviewing, resolved, dismissed', default: 'pending']
+  priority string [note: 'low, medium, high, critical', default: 'medium']
+  reviewed_by ObjectId [ref: > users._id]
+  resolution string
+  resolved_at timestamp
+  reporter_info object [note: 'Denormalized reporter info']
+  reported_content object [note: 'Snapshot of reported content']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    reporter_id
+    (reported_type, reported_id)
+    report_type
+    status
+    priority
+    reviewed_by
+    (status, priority, created_at)
+  }
+}
+
+Table content_moderation {
+  _id ObjectId [pk]
+  content_type string [note: 'song, post, comment, playlist, etc.']
+  content_id ObjectId [not null]
+  status string [note: 'pending, approved, rejected, flagged', default: 'pending']
+  moderation_type string [note: 'auto, manual']
+  flagged_reasons array [note: 'Array of reason strings']
+  ai_confidence_score double [note: '0-1 scale for AI moderation']
+  moderator_id ObjectId [ref: > users._id]
+  moderator_notes string
+  content_snapshot object [note: 'Snapshot of content']
+  created_at timestamp [default: `now()`]
+  reviewed_at timestamp
+  
+  indexes {
+    (content_type, content_id)
+    status
+    moderator_id
+    (status, created_at)
+    moderation_type
+  }
+}
+
+Table banned_words {
+  _id ObjectId [pk]
+  word string [unique, not null]
+  severity string [note: 'low, medium, high']
+  category string [note: 'profanity, hate_speech, spam, etc.']
+  is_active boolean [default: true]
+  created_by ObjectId [ref: > users._id]
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    word [unique]
+    (is_active, severity)
+    category
+  }
+}
+
+Table site_settings {
+  _id ObjectId [pk]
+  key string [unique, not null, note: 'Setting key identifier']
+  value object [note: 'Setting value (any type)']
+  category string [note: 'general, security, features, limits, etc.']
+  description string
+  is_public boolean [default: false]
+  updated_by ObjectId [ref: > users._id]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    key [unique]
+    category
+  }
+}
+
+Table announcements {
+  _id ObjectId [pk]
+  title string [not null]
+  content string [not null]
+  announcement_type string [note: 'info, warning, maintenance, feature, event']
+  priority string [note: 'low, medium, high']
+  is_active boolean [default: true]
+  target_audience string [note: 'all, premium, artists, specific_users']
+  target_user_ids array [note: 'Array of specific user ObjectIds']
+  start_date timestamp
+  end_date timestamp
+  created_by ObjectId [ref: > users._id, not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    is_active
+    (is_active, start_date, end_date)
+    announcement_type
+    created_by
+  }
+}
+
+Table analytics_summary {
+  _id ObjectId [pk]
+  date date [not null, note: 'Daily aggregation date']
+  metric_type string [note: 'dau, mau, new_users, total_plays, etc.']
+  value double
+  breakdown object [note: 'Detailed breakdown by categories']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (date, metric_type) [unique]
+    date
+    metric_type
+  }
+}
+
+Table user_verification_requests {
+  _id ObjectId [pk]
+  user_id ObjectId [ref: > users._id, unique, not null]
+  verification_type string [note: 'artist, label, influencer']
+  status string [note: 'pending, approved, rejected', default: 'pending']
+  submitted_documents array [note: 'Array of document URLs']
+  social_media_links object [note: 'Links to verify identity']
+  reason string [note: 'Reason for requesting verification']
+  reviewer_id ObjectId [ref: > users._id]
+  reviewer_notes string
+  rejection_reason string
+  submitted_at timestamp [default: `now()`]
+  reviewed_at timestamp
+  
+  indexes {
+    user_id
+    status
+    verification_type
+    reviewer_id
+    (status, submitted_at)
+  }
+}
+
+Table copyright_claims {
+  _id ObjectId [pk]
+  claimant_id ObjectId [ref: > users._id, not null]
+  content_type string [note: 'song, album, playlist']
+  content_id ObjectId [not null]
+  claim_type string [note: 'copyright_infringement, trademark, other']
+  description string [not null]
+  evidence_urls array [note: 'Array of evidence document URLs']
+  status string [note: 'pending, investigating, upheld, dismissed', default: 'pending']
+  priority string [note: 'low, medium, high, urgent']
+  assigned_to ObjectId [ref: > users._id]
+  resolution string
+  resolved_at timestamp
+  claimant_info object [note: 'Denormalized claimant info']
+  content_snapshot object [note: 'Snapshot of claimed content']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    claimant_id
+    (content_type, content_id)
+    status
+    priority
+    assigned_to
+    (status, priority, created_at)
+  }
+}
+
+Table featured_content {
+  _id ObjectId [pk]
+  content_type string [note: 'song, playlist, artist, album, event']
+  content_id ObjectId [not null]
+  feature_type string [note: 'homepage_banner, trending, editors_pick, new_release']
+  position int [note: 'Display order']
+  title string
+  description string
+  cover_image_url string
+  start_date timestamp [not null]
+  end_date timestamp [not null]
+  is_active boolean [default: true]
+  target_audience string [note: 'all, premium, by_genre, by_country']
+  targeting_criteria object [note: 'Detailed targeting rules']
+  created_by ObjectId [ref: > users._id, not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  indexes {
+    (content_type, content_id)
+    feature_type
+    (is_active, start_date, end_date)
+    position
+    created_by
+  }
+}
+
+// ============================================
+// JUNCTION TABLES (Many-to-Many)
+// ============================================
+
+Table song_artists {
+  _id ObjectId [pk]
+  song_id ObjectId [ref: > songs._id, not null]
+  artist_id ObjectId [ref: > artists._id, not null]
+  role string [note: 'primary, featured, composer, producer']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (song_id, artist_id, role) [unique]
+    song_id
+    artist_id
+  }
+}
+
+Table album_artists {
+  _id ObjectId [pk]
+  album_id ObjectId [ref: > albums._id, not null]
+  artist_id ObjectId [ref: > artists._id, not null]
+  role string [note: 'primary, featured']
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (album_id, artist_id, role) [unique]
+    album_id
+    artist_id
+  }
+}
+
+Table song_genres {
+  _id ObjectId [pk]
+  song_id ObjectId [ref: > songs._id, not null]
+  genre_id ObjectId [ref: > genres._id, not null]
+  is_primary boolean [default: false]
+  created_at timestamp [default: `now()`]
+  
+  indexes {
+    (song_id, genre_id) [unique]
+    song_id
+    genre_id
+    (genre_id, is_primary)
+  }
+}
+
+Table playlist_songs {
+  _id ObjectId [pk]
+  playlist_id ObjectId [ref: > playlists._id, not null]
+  song_id ObjectId [ref: > songs._id, not null]
+  position int [not null]
+  added_by ObjectId [ref: > users._id]
+  song_info object [note: 'Denormalized song info']
+  added_at timestamp [default: `now()`]
+  
+  indexes {
+    (playlist_id, position) [unique]
+    playlist_id
+    song_id
+  }
+}
+
+Table playlist_followers {
+  _id ObjectId [pk]
+  playlist_id ObjectId [ref: > playlists._id, not null]
+  user_id ObjectId [ref: > users._id, not null]
+  followed_at timestamp [default: `now()`]
+  
+  indexes {
+    (playlist_id, user_id) [unique]
+    playlist_id
+    user_id
+  }
+}
+
+Table artist_followers {
+  _id ObjectId [pk]
+  artist_id ObjectId [ref: > artists._id, not null]
+  user_id ObjectId [ref: > users._id, not null]
+  followed_at timestamp [default: `now()`]
+  
+  indexes {
+    (artist_id, user_id) [unique]
+    artist_id
+    user_id
+  }
+}
